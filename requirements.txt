@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+requests
+beautifulsoup4
+playwright
+pydub
+speechrecognition
+python-multipart
+playwright==1.42.0
+fastapi==0.109.0
+transformers
+torch
+openai-whisper
+

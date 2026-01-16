@@ -1,0 +1,29 @@
+@app.post("/review-chapter")
+def review_chapter(req: ChapterRequest):
+    try:
+        version_dir = f"versions/chapter{req.chapter}"
+        ai_path = f"{version_dir}/v1_ai.txt"
+        review_path = f"{version_dir}/v3_reviewed.txt"
+
+        if not os.path.exists(ai_path):
+            return {"success": False, "error": "❌ AI rewritten version not found."}
+
+        with open(ai_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        review = ai_reviewer_feedback(content)
+
+        # Save reviewed version
+        with open(review_path, "w", encoding="utf-8") as f:
+            f.write(content)
+
+        return {
+            "success": True,
+            "chapter": req.chapter,
+            "review_score": review["score"],
+            "comments": review["comments"],
+            "saved_path": review_path
+        }
+
+    except Exception as e:
+        return {"success": False, "error": str(e)}

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Book Publisher</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <h1>📚 AI Book Publisher</h1>
+
+    <!-- 🔍 Scrape Form -->
+    <form id="scrapeForm" style="margin-bottom: 30px;">
+        <label>Chapter URL:</label>
+        <input type="text" id="url" required>
+        <label>Chapter Number:</label>
+        <input type="number" id="chapterNumber" required>
+        <button type="submit">Scrape Chapter</button>
+    </form>
+
+    <div id="scrapeResult" style="margin-bottom: 40px;"></div>
+
+    <!-- ✍️ Rewrite Form -->
+    <form id="rewriteForm">
+        <label for="chapter">Enter Chapter Number:</label>
+        <input type="number" id="chapter" name="chapter" required>
+        <button type="submit">Rewrite</button>
+    </form>
+
+    <div id="result" style="margin-top: 20px;"></div>
+    <div id="reviewOutput" style="margin-top: 30px;"></div>
+
+    <!-- 🎤 Voice Command Upload -->
+    <h2>🎤 Voice Command (MP3 Upload)</h2>
+    <form action="/voice-command" method="post" enctype="multipart/form-data" style="margin-top: 20px;">
+        <label>Upload MP3 Audio:</label>
+        <input type="file" name="audio" accept=".mp3" required>
+        <button type="submit">Submit</button>
+    </form>
+
+    <!-- ✅ JS Logic -->
+    <script>
+        const scrapeForm = document.getElementById("scrapeForm");
+        const scrapeResult = document.getElementById("scrapeResult");
+
+        scrapeForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const url = document.getElementById("url").value;
+            const chapterNumber = parseInt(document.getElementById("chapterNumber").value);
+
+            const response = await fetch("/scrape-chapter", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url, chapter_number: chapterNumber })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                scrapeResult.innerHTML = `
+                    <p>✅ Chapter scraped and saved at: <code>${data.chapter_path}</code></p>
+                    <p>🧠 Reward Score: <strong>${data.reward_score}</strong></p>
+                    <p>📖 Word Count: ${data.words}</p>
+                    <p>📸 Screenshot:</p>
+                    <img src="screenshots/chapter1.png" style="max-width:100%; border:1px solid #aaa;" />
+                `;
+            } else {
+                scrapeResult.innerHTML = `<p style="color:red;">❌ ${data.error}</p>`;
+            }
+        });
+
+        const rewriteForm = document.getElementById("rewriteForm");
+        const resultDiv = document.getElementById("result");
+        const reviewDiv = document.getElementById("reviewOutput");
+
+        rewriteForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const chapterNum = parseInt(document.getElementById("chapter").value);
+            resultDiv.innerHTML = "⏳ Rewriting... Please wait.";
+
+            const response = await fetch("/rewrite-chapter", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chapter: chapterNum })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                if (!data.saved_path) {
+                    resultDiv.innerHTML = `<p style="color:red;">⚠️ saved_path missing from server response.</p>`;
+                    return;
+                }
+
+                const filename = data.saved_path.split('/').pop();
+
+                resultDiv.innerHTML = `
+                    <p><strong>✅ Rewritten Content (Editable):</strong></p>
+                    <textarea id="editedText" rows="20" style="width:100%;">${data.rewritten_content}</textarea>
+                    <p>💾 <button id="submitEdit">Submit Human Edit</button></p>
+                    <p>🧠 <button id="reviewBtn">Review Chapter</button></p>
+                    <p>⬇️ <a href="/download/${filename}" download>Download File</a></p>
+                    <div id="editStatus"></div>
+                `;
+
+                document.getElementById("submitEdit").addEventListener("click", async () => {
+                    const editedContent = document.getElementById("editedText").value;
+
+                    const submitResponse = await fetch("/submit-human-edit", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ filename: filename, content: editedContent })
+                    });
+
+                    const result = await submitResponse.json();
+                    document.getElementById("editStatus").innerHTML = result.success
+                        ? `<p style="color:green;">✅ ${result.message}</p>`
+                        : `<p style="color:red;">❌ ${result.error}</p>`;
+                });
+
+                document.getElementById("reviewBtn").addEventListener("click", async () => {
+                    reviewDiv.innerHTML = "⏳ Reviewing with AI...";
+                    
+                    const reviewResponse = await fetch("/review-chapter", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ chapter: chapterNum })
+                    });
+
+                    const review = await reviewResponse.json();
+
+                    if (review.success) {
+                        reviewDiv.innerHTML = `
+                            <p><strong>🔍 Review Score:</strong> ${review.score} / 10</p>
+                            <p><strong>📝 AI Comments:</strong> ${review.feedback}</p>
+                        `;
+                    } else {
+                        reviewDiv.innerHTML = `<p style="color:red;">❌ ${review.error}</p>`;
+                    }
+                });
+            } else {
+                resultDiv.innerHTML = `<p style="color:red;">❌ ${data.error}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>
